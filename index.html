@@ -1,0 +1,588 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Simulator: Step by Step</title>
+<style>
+:root{
+  --bg:#f5f6fa;--card:#fff;--ink:#1d2033;--muted:#6b7087;--line:#e4e6ef;
+  --accent:#5b5bd6;--accent-soft:#ecebff;--warn:#f59e0b;--ok:#10b981;--bad:#ef4444;
+  --radius:14px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+header{position:sticky;top:0;z-index:5;background:rgba(245,246,250,.93);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 0 8px;gap:12px;flex-wrap:wrap}
+h1{font-size:18px;margin:0;letter-spacing:-.01em}
+h1 small{font-weight:500;color:var(--muted);margin-left:8px;font-size:13px}
+.nav{display:flex;gap:8px;align-items:center}
+.stepper{display:flex;gap:10px;padding:6px 0 14px;overflow-x:auto}
+.phase{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:12px;border:1px dashed #cfd2e0;flex-shrink:0}
+.phase-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;padding-left:4px}
+.steps{display:flex;gap:6px}
+.step{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 10px;font-size:12.5px;cursor:pointer;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:6px;font-family:inherit}
+.step b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--line);color:var(--ink);font-size:11px}
+.step.done b{background:var(--accent-soft);color:var(--accent)}
+.step.active{border-color:var(--accent);color:var(--ink);box-shadow:0 0 0 3px var(--accent-soft)}
+.step.active b{background:var(--accent);color:#fff}
+main{padding:22px 0 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px}
+.kicker{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.08em}
+.intro h2{margin:2px 0 6px;font-size:23px;letter-spacing:-.02em}
+.intro p{margin:6px 0;color:#3b3f55;max-width:900px}
+.callout{background:var(--accent-soft);border-radius:10px;padding:10px 14px;font-size:13.5px;margin-top:10px}
+.callout.warn{background:#fff6e5}
+.callout.ok{background:#ecfdf5}
+.controls{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end}
+.ctrl{display:flex;flex-direction:column;gap:4px;min-width:200px}
+.ctrl label{font-size:12px;font-weight:600;color:var(--muted)}
+.ctrl label span{color:var(--ink);font-family:var(--mono);margin-left:4px}
+.ctrl .hint{font-size:11.5px;color:var(--muted)}
+input[type=range]{accent-color:var(--accent);width:220px}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+input[type=text],textarea{font:inherit;border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%;background:#fff;color:var(--ink)}
+textarea{min-height:120px;resize:vertical;font-size:13.5px}
+input:focus,textarea:focus{outline:3px solid var(--accent-soft);border-color:var(--accent)}
+.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 12px;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.sm{font-size:12px;padding:4px 9px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+.doc{border:1px solid var(--line);border-radius:12px;padding:12px;border-top:4px solid var(--c)}
+.chunk{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:8px;background:#fff}
+.id{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--c,var(--accent))}
+mark{background:#fde68a;border-radius:3px;padding:0 2px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat{background:var(--bg);border-radius:10px;padding:8px 14px;font-size:12px;color:var(--muted)}
+.stat b{display:block;font-size:19px;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-family:var(--mono);font-size:11.5px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.chip.map{background:#ecfdf5;border-color:#a7f3d0}
+.chip.hit{background:#ecfdf5;border-color:#6ee7b7}
+.chip.miss{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+.heat{display:grid;grid-template-columns:repeat(32,1fr);gap:1px;margin-top:6px;max-width:560px}
+.heat i{aspect-ratio:1;border-radius:2px;display:block}
+.row{display:grid;grid-template-columns:80px 1fr;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.scroll{max-height:540px;overflow:auto;padding-right:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+tr.hit td{background:#f3f2ff}
+.bar{height:8px;border-radius:4px;background:var(--line);position:relative;min-width:60px}
+.bar i{position:absolute;top:0;bottom:0;left:0;border-radius:4px}
+.num{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.badge{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:20px;background:var(--accent);color:#fff;white-space:nowrap}
+.badge.ghost{background:var(--line);color:var(--muted)}
+pre.prompt{white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;background:#151827;color:#e6e8f2;border-radius:12px;padding:16px;margin:0;line-height:1.65}
+.p-sys{color:#a5b4fc}.p-ctx{color:#6ee7b7}.p-q{color:#fcd34d}.p-dim{color:#7b8099}
+.answer{border-radius:12px;padding:14px 16px;font-size:15px;border:1px solid}
+.answer.ok{background:#ecfdf5;border-color:#a7f3d0}
+.answer.no{background:#fef2f2;border-color:#fecaca}
+.cite{font-family:var(--mono);font-size:11px;background:#fff;border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-left:3px;white-space:nowrap}
+.meter{height:12px;background:var(--line);border-radius:6px;position:relative;margin:8px 0 4px}
+.meter i{position:absolute;top:0;bottom:0;left:0;border-radius:6px}
+.meter .th{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+svg.map{width:100%;height:auto;background:linear-gradient(#fafbff,#f1f2f9);border-radius:12px;border:1px solid var(--line)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px;vertical-align:-1px}
+.footer-nav{display:flex;justify-content:space-between;margin-top:4px}
+.muted{color:var(--muted);font-size:13px}
+h3{font-size:14px;margin:0 0 10px}
+.up{color:var(--ok);font-family:var(--mono);font-size:11px}
+.down{color:var(--bad);font-family:var(--mono);font-size:11px}
+.same{color:var(--muted);font-family:var(--mono);font-size:11px}
+ul.tips{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+ul.tips li{margin:4px 0}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:10px 0}
+.flow .arrow{color:var(--muted)}
+.pill{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>RAG Simulator <small>See every step of Retrieval-Augmented Generation</small></h1>
+      <div class="nav">
+        <span class="muted" id="pos"></span>
+        <button class="btn" id="prev">← Prev</button>
+        <button class="btn primary" id="next">Next →</button>
+      </div>
+    </div>
+    <div class="stepper" id="stepper"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="panel"></div>
+  <p class="muted" style="text-align:center;margin-top:30px">
+    Everything runs in your browser. The embeddings, re-ranker and "LLM" are simplified stand-ins that show how each step behaves. No real model is called.
+  </p>
+</main>
+
+<script>
+/* =========================================================
+   1. SAMPLE DATA
+   ========================================================= */
+const SAMPLE_DOCS = [
+  {title:"Refund Policy", text:"Nimbus Cloud offers a full refund within 30 days of purchase for annual plans. Monthly plans can be cancelled anytime, but partial months are not refunded. To request a refund, email billing@nimbus.example with your account ID. Refunds are processed within 5 to 7 business days to the original payment method."},
+  {title:"Pricing Plans", text:"Nimbus Cloud has three plans. The Starter plan costs $9 per month and includes 50 GB of storage. The Pro plan costs $29 per month and includes 1 TB of storage and priority support. The Enterprise plan has custom pricing, unlimited storage, and a dedicated account manager. Annual billing gives a 20% discount on Starter and Pro."},
+  {title:"Support", text:"Our support team is available Monday to Friday, 9 AM to 6 PM IST, via chat and email. Pro customers get priority support with a response time under 4 hours. Enterprise customers have 24/7 phone support. Weekend support is not available for Starter plans."},
+  {title:"Security", text:"All files are encrypted at rest using AES-256 and in transit using TLS 1.3. Nimbus Cloud is SOC 2 Type II certified. Two-factor authentication is available for all accounts and is mandatory for Enterprise. Data is stored in data centers in Mumbai and Frankfurt."}
+];
+const SAMPLE_QUERIES = [
+  "How do I get my money back?",
+  "How much does the Pro plan cost?",
+  "Is my data encrypted?",
+  "Can I get support on weekends?",
+  "Who is the CEO of Nimbus Cloud?",
+  "Do you have a mobile app?"
+];
+const COLORS = ["#5b5bd6","#0ea5e9","#10b981","#f59e0b","#ef4444","#a855f7","#ec4899","#14b8a6"];
+const color = i => COLORS[i % COLORS.length];
+
+const state = {
+  docs: JSON.parse(JSON.stringify(SAMPLE_DOCS)),
+  chunkSize: 25, overlap: 6,
+  query: SAMPLE_QUERIES[0],
+  topK: 3, alpha: 0.7, rerank: true, threshold: 0.5,
+  step: 0, r: null
+};
+
+/* =========================================================
+   2. TEXT PROCESSING + "EMBEDDING MODEL" (simulated)
+   ========================================================= */
+const STOP = new Set(("a an the and or but if of to in on at for by with from as is are was were be been being it its this that these those "+
+  "i you we they he she my your our their me us them do does did can could will would should may might must have has had not no yes so than then "+
+  "there here what which who whom when where why how all any each per into via about over under also just only very more most much many get got back").split(" "));
+
+// A tiny "concept" dictionary that stands in for what a real embedding model learns:
+// different words with the same meaning end up in the same place.
+const CANON = {
+  return:"refund",returns:"refund",reimburse:"refund",reimbursement:"refund",money:"refund",refunds:"refund",refunded:"refund",
+  cost:"price",costs:"price",prices:"price",pricing:"price",fee:"price",fees:"price",charge:"price",charges:"price",cheap:"price",expensive:"price",pay:"price",
+  tier:"plan",tiers:"plan",subscription:"plan",subscriptions:"plan",package:"plan",
+  help:"support",assistance:"support",contact:"support",helpdesk:"support",
+  secure:"security",encrypt:"security",encrypted:"security",encryption:"security",safe:"security",protect:"security",protected:"security",
+  cancelled:"cancel",canceled:"cancel",cancellation:"cancel",terminate:"cancel",
+  weekends:"weekend",saturday:"weekend",sunday:"weekend",
+  space:"storage",gb:"storage",tb:"storage"
+};
+function stem(w){
+  if(w.length>5 && w.endsWith("ing")) return w.slice(0,-3);
+  if(w.length>4 && w.endsWith("ed")) return w.slice(0,-2);
+  if(w.length>3 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0,-1);
+  return w;
+}
+function tokenize(text){
+  return text.toLowerCase().replace(/[^a-z0-9\s-]/g," ").split(/[\s-]+/)
+    .filter(w => w && (w.length>1 || /\d/.test(w)) && !STOP.has(w))
+    .map(w => ({r:w, n: CANON[w] || CANON[stem(w)] || stem(w)}));
+}
+const DIM = 64;
+function hash(s){let x=2166136261;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619);}return x>>>0;}
+function embed(terms){
+  const v = new Array(DIM).fill(0), tf = {};
+  terms.forEach(t => tf[t]=(tf[t]||0)+1);
+  for(const t in tf){
+    const idx = hash(t) % DIM, sign = (hash(t+"#") & 1) ? 1 : -1;
+    v[idx] += sign * (1 + Math.log(tf[t]));
+  }
+  const n = Math.hypot(...v) || 1;
+  return v.map(x => x/n);
+}
+const dot = (a,b) => { let s=0; for(let i=0;i<a.length;i++) s+=a[i]*b[i]; return s; };
+
+/* 2D projection (PCA via power iteration) so we can draw the vector space */
+function pca(vecs){
+  const n = vecs.length, d = DIM, mean = new Array(d).fill(0);
+  vecs.forEach(v => v.forEach((x,i) => mean[i]+=x/n));
+  const X = vecs.map(v => v.map((x,i) => x-mean[i]));
+  const comps = [];
+  for(let c=0;c<2;c++){
+    let u = Array.from({length:d},(_,i)=>Math.sin(i*(c+1)*1.37+0.7));
+    for(let it=0;it<80;it++){
+      const Xu = X.map(r => dot(r,u));
+      let nu = new Array(d).fill(0);
+      X.forEach((r,j) => r.forEach((x,i) => nu[i]+=x*Xu[j]));
+      comps.forEach(p => { const pr=dot(nu,p); nu = nu.map((x,i)=>x-pr*p[i]); });
+      const nn = Math.hypot(...nu) || 1; u = nu.map(x=>x/nn);
+    }
+    comps.push(u);
+  }
+  return { project: v => comps.map(p => dot(v.map((x,i)=>x-mean[i]), p)) };
+}
+
+/* =========================================================
+   3. THE PIPELINE
+   ========================================================= */
+function chunkDoc(doc, di){
+  const words = doc.text.split(/\s+/).filter(Boolean);
+  const size = state.chunkSize, ov = Math.min(state.overlap, size-1), step = size - ov;
+  const out = [];
+  for(let s=0; s<words.length; s+=step){
+    const w = words.slice(s, s+size);
+    out.push({doc:di, idx:out.length, words:w, ovCount: out.length ? Math.min(ov, w.length) : 0, text:w.join(" ")});
+    if(s+size >= words.length) break;
+  }
+  return out;
+}
+
+function compute(){
+  const S = state;
+  S.overlap = Math.min(S.overlap, S.chunkSize-1);
+
+  // INDEXING (offline)
+  const chunks = [];
+  S.docs.forEach((d,di) => chunkDoc(d,di).forEach(c => chunks.push(c)));
+  chunks.forEach(c => {
+    c.id = `D${c.doc+1}·C${c.idx+1}`;
+    c.tok = tokenize(c.text);
+    c.terms = c.tok.map(t => t.n);
+    c.vec = embed(c.terms);
+  });
+  const N = chunks.length, df = {};
+  chunks.forEach(c => new Set(c.terms).forEach(t => df[t]=(df[t]||0)+1));
+  const idf = t => Math.log(1 + (N-(df[t]||0)+0.5)/((df[t]||0)+0.5));
+  const avgdl = N ? chunks.reduce((a,c)=>a+c.terms.length,0)/N : 1;
+  const proj = N >= 2 ? pca(chunks.map(c=>c.vec)) : null;
+
+  // QUERY (online)
+  const qTok = tokenize(S.query);
+  const qTerms = [...new Set(qTok.map(t=>t.n))];
+  const qVec = embed(qTok.map(t=>t.n));
+
+  // Retrieval: semantic (cosine) + keyword (BM25) → hybrid
+  chunks.forEach(c => {
+    c.cos = Math.max(0, dot(c.vec, qVec));
+    const tf = {}; c.terms.forEach(t => tf[t]=(tf[t]||0)+1);
+    let s = 0;
+    qTerms.forEach(t => { const f = tf[t]||0; if(f) s += idf(t) * f*2.5 / (f + 1.5*(1-.75+.75*c.terms.length/avgdl)); });
+    c.bm = s;
+  });
+  const maxBm = Math.max(0, ...chunks.map(c=>c.bm)) || 1;
+  chunks.forEach(c => { c.bmN = c.bm/maxBm; c.hy = S.alpha*c.cos + (1-S.alpha)*c.bmN; });
+  const ranked = [...chunks].sort((a,b) => b.hy-a.hy);
+  const K = Math.min(S.topK, N);
+  const initial = ranked.slice(0, K);
+
+  // Re-ranking (simulated cross-encoder: looks at query + chunk together)
+  const qIdfSum = qTerms.reduce((a,t)=>a+idf(t),0) || 1;
+  const qPairs = []; for(let i=0;i<qTok.length-1;i++) qPairs.push(qTok[i].n+" "+qTok[i+1].n);
+  chunks.forEach(c => {
+    const set = new Set(c.terms);
+    c.cov = qTerms.reduce((a,t)=>a+(set.has(t)?idf(t):0),0)/qIdfSum;
+    const cp = new Set(); for(let i=0;i<c.terms.length-1;i++) cp.add(c.terms[i]+" "+c.terms[i+1]);
+    const bi = qPairs.some(p=>cp.has(p)) ? 1 : 0;
+    c.rr = .55*c.cov + .35*c.hy + .10*bi;
+  });
+  const pool = ranked.slice(0, Math.min(N, K*2+2));
+  const final = S.rerank ? [...pool].sort((a,b)=>b.rr-a.rr).slice(0,K) : initial;
+
+  // Grounding check (guardrail)
+  const ctxSet = new Set(final.flatMap(c=>c.terms));
+  const grounding = qTerms.length ? qTerms.reduce((a,t)=>a+(ctxSet.has(t)?idf(t):0),0)/qIdfSum : 0;
+  const missing = qTerms.filter(t=>!ctxSet.has(t));
+
+  // "Generation" (simulated: extracts best-matching sentences from context and cites them)
+  const seen = new Map();
+  final.forEach(c => c.text.split(/(?<=[.!?])\s+/).forEach(s => {
+    const key = s.trim().toLowerCase(); if(!key || seen.has(key)) return;
+    const st = new Set(tokenize(s).map(t=>t.n));
+    const score = qTerms.reduce((a,t)=>a+(st.has(t)?idf(t):0),0);
+    const complete = /[.!?]$/.test(s.trim()) && /^[A-Z0-9]/.test(s.trim()) ? 0.3 : 0; // prefer whole sentences
+    seen.set(key, {s:s.trim(), id:c.id, doc:c.doc, score: score>0 ? score+complete : 0});
+  }));
+  const picks = [];
+  [...seen.values()].filter(x=>x.score>0).sort((a,b)=>b.score-a.score).forEach(x=>{
+    const k=x.s.toLowerCase();
+    if(picks.length<2 && !picks.some(p=>{const pk=p.s.toLowerCase();return pk.includes(k)||k.includes(pk);})) picks.push(x);
+  });
+  const answerable = qTerms.length>0 && grounding >= S.threshold && picks.length>0;
+
+  S.r = {chunks,N,df,idf,proj,qTok,qTerms,qVec,ranked,initial,pool,final,grounding,missing,picks,answerable};
+}
+
+/* =========================================================
+   4. VIEW HELPERS
+   ========================================================= */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = x => Math.round(x*100)+"%";
+function heat(v){
+  const m = Math.max(...v.map(Math.abs)) || 1;
+  return `<div class="heat">${v.map(x=>{
+    const a = Math.max(.06, Math.abs(x)/m).toFixed(2);
+    const c = x>=0 ? `rgba(91,91,214,${a})` : `rgba(245,158,11,${a})`;
+    return `<i style="background:${c}" title="${x.toFixed(3)}"></i>`;}).join("")}</div>`;
+}
+function bar(v,c="#5b5bd6"){ return `<div class="bar"><i style="width:${Math.max(0,Math.min(1,v))*100}%;background:${c}"></i></div>`; }
+function chips(tok, qset){
+  return `<div class="chips">${tok.map(t=>{
+    const cls = qset && qset.has(t.n) ? "chip hit" : (t.r!==t.n ? "chip map" : "chip");
+    return `<span class="${cls}">${t.r!==t.n ? esc(t.r)+"→"+esc(t.n) : esc(t.n)}</span>`;}).join("")}</div>`;
+}
+function legend(){ return `<div class="legend">${state.docs.map((d,i)=>`<span style="--c:${color(i)}">D${i+1} ${esc(d.title)}</span>`).join("")}${state.r.qTerms.length?'<span style="--c:#1d2033">★ query</span>':''}</div>`; }
+function star(cx,cy,R=11,r=5){ let p=[]; for(let i=0;i<10;i++){const a=Math.PI/5*i-Math.PI/2,rad=i%2?r:R;p.push((cx+rad*Math.cos(a)).toFixed(1)+","+(cy+rad*Math.sin(a)).toFixed(1));} return p.join(" "); }
+
+function mapSVG(opts={}){
+  const R = state.r;
+  if(!R.proj) return `<p class="muted">Add more text so there are at least 2 chunks to plot.</p>`;
+  const W=640,H=380,P=34;
+  const pts = R.chunks.map(c=>({c,p:R.proj.project(c.vec)}));
+  const qp = opts.query && R.qTerms.length ? R.proj.project(R.qVec) : null;
+  const all = pts.map(o=>o.p).concat(qp?[qp]:[]);
+  const xs=all.map(p=>p[0]), ys=all.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const sx=x=>P+(x-x0)/((x1-x0)||1)*(W-2*P), sy=y=>H-P-(y-y0)/((y1-y0)||1)*(H-2*P);
+  let s = `<svg class="map" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for(let i=1;i<6;i++){ s+=`<line x1="${W*i/6}" y1="0" x2="${W*i/6}" y2="${H}" stroke="#e7e9f2"/><line x1="0" y1="${H*i/6}" x2="${W}" y2="${H*i/6}" stroke="#e7e9f2"/>`; }
+  if(qp && opts.lines){
+    R.final.forEach(c=>{ const o=pts.find(o=>o.c===c);
+      s+=`<line x1="${sx(qp[0])}" y1="${sy(qp[1])}" x2="${sx(o.p[0])}" y2="${sy(o.p[1])}" stroke="#5b5bd6" stroke-width="2" stroke-dasharray="5 4" opacity=".8"/>`; });
+  }
+  pts.forEach(o=>{
+    const hit = opts.lines && R.final.includes(o.c);
+    const x=sx(o.p[0]), y=sy(o.p[1]);
+    s+=`<g><circle cx="${x}" cy="${y}" r="${hit?9:6.5}" fill="${color(o.c.doc)}" stroke="${hit?'#1d2033':'#fff'}" stroke-width="2"><title>${o.c.id}: ${esc(o.c.text)}</title></circle>
+        <text x="${x+10}" y="${y+4}" font-size="10" font-family="monospace" fill="#6b7087">${o.c.id}</text></g>`;
+  });
+  if(qp){ const x=sx(qp[0]),y=sy(qp[1]);
+    s+=`<polygon points="${star(x,y)}" fill="#1d2033" stroke="#fff" stroke-width="1.5"><title>Your query: ${esc(state.query)}</title></polygon>
+        <text x="${x+14}" y="${y-8}" font-size="11" font-weight="700" fill="#1d2033">query</text>`; }
+  return s + `</svg>` + legend();
+}
+
+const ctrlRange = (k,label,min,max,step,hint="") =>
+  `<div class="ctrl"><label>${label}<span data-lbl="${k}">${state[k]}</span></label>
+   <input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${state[k]}">${hint?`<div class="hint">${hint}</div>`:""}</div>`;
+
+/* =========================================================
+   5. THE STEPS
+   ========================================================= */
+const STEPS = [
+/* ---------- 1 ---------- */
+{phase:0, short:"Knowledge base", title:"Build the knowledge base",
+ intro:`<p>RAG starts with the content your chatbot should answer from: PDFs, wiki pages, policies, FAQs. Without it, the LLM can only answer from its training data, which has never seen your private, specialised or recent information. That's when it makes up answers that sound right.</p>
+ <p>Below is a small knowledge base for a made-up company, <b>Nimbus Cloud</b>. <b>Edit any document, add your own, or delete one.</b> Every later step updates automatically.</p>
+ <div class="callout">This is the <b>indexing phase</b> (steps 1 to 4). It runs <b>offline, ahead of time</b>, and is redone only when the documents change. You don't need to retrain the model.</div>`,
+ controls:()=>`<div class="grid">${state.docs.map((d,i)=>`
+   <div class="doc" style="--c:${color(i)}">
+     <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+       <span class="id" style="--c:${color(i)}">D${i+1}</span>
+       <input type="text" data-doc="${i}" data-f="title" value="${esc(d.title)}">
+       <button class="btn sm" data-act="del" data-i="${i}" title="Remove document">✕</button>
+     </div>
+     <textarea data-doc="${i}" data-f="text">${esc(d.text)}</textarea>
+   </div>`).join("")}</div>
+   <div style="margin-top:12px;display:flex;gap:8px">
+     <button class="btn" data-act="add">+ Add document</button>
+     <button class="btn" data-act="reset">Reset sample data</button>
+   </div>`,
+ results:()=>{ const w=state.docs.reduce((a,d)=>a+d.text.split(/\s+/).filter(Boolean).length,0);
+   return `<div class="stats"><div class="stat"><b>${state.docs.length}</b>documents</div><div class="stat"><b>${w}</b>words</div><div class="stat"><b>~${Math.round(w*1.33)}</b>tokens (est.)</div></div>
+   <p class="muted">In a real system, loaders pull text out of PDFs, HTML and so on, clean it, and attach <b>metadata</b> (source, date, owner) for filtering and citations later.</p>`; }
+},
+/* ---------- 2 ---------- */
+{phase:0, short:"Chunking", title:"Split documents into chunks",
+ intro:`<p>Whole documents are too big and too mixed to retrieve usefully. Each one is split into <b>chunks</b>, and each chunk becomes one searchable unit.</p>
+ <p><b>Chunk size</b> is a trade-off. Small chunks are precise but lose context. Big chunks keep context but bring in noise and cost more tokens. <b>Overlap</b> (<mark>highlighted</mark>) repeats a few words between neighbouring chunks, so an idea cut at a boundary isn't lost.</p>
+ <div class="callout warn">Try a chunk size of 8 and overlap of 0, then go to step 9. Sentences get chopped and answers get worse. Chunking is one of the biggest factors in RAG quality.</div>`,
+ controls:()=>ctrlRange("chunkSize","Chunk size (words)",6,80,1,"Real systems often use 200 to 1,000 tokens")+ctrlRange("overlap","Overlap (words)",0,30,1,"Must be smaller than the chunk size"),
+ results:()=>{ const R=state.r;
+   return `<div class="stats"><div class="stat"><b>${R.N}</b>chunks</div><div class="stat"><b>${R.N?(R.chunks.reduce((a,c)=>a+c.words.length,0)/R.N).toFixed(1):0}</b>avg words/chunk</div></div>
+   <div class="grid">${state.docs.map((d,di)=>`<div><h3 style="color:${color(di)}">D${di+1} · ${esc(d.title)}</h3>
+     ${R.chunks.filter(c=>c.doc===di).map(c=>`<div class="chunk" style="--c:${color(di)}"><span class="id" style="--c:${color(di)}">${c.id}</span> · <span class="num">${c.words.length} words</span><br>
+       ${c.words.map((w,i)=>i<c.ovCount?`<mark>${esc(w)}</mark>`:esc(w)).join(" ")}</div>`).join("")}</div>`).join("")}</div>`; }
+},
+/* ---------- 3 ---------- */
+{phase:0, short:"Embedding", title:"Turn each chunk into a vector (embedding)",
+ intro:`<p>An <b>embedding model</b> converts each chunk into a list of numbers (a vector) that represents its <i>meaning</i>. Texts with similar meanings get similar vectors, even when they use different words.</p>
+ <p>Here each vector has 64 dimensions (real models use 384 to 3,072). Each square below is one dimension: <span style="color:#5b5bd6">■ positive</span> <span style="color:#f59e0b">■ negative</span>. Green chips show words the model treats as the same concept, like <span class="chip map">costs→price</span>.</p>
+ <div class="callout">This is a simplified stand-in. Real embedding models learn meaning from huge amounts of text; this demo uses a small synonym table plus hashing. The idea is the same: <b>meaning → position in vector space</b>.</div>`,
+ controls:()=>"",
+ results:()=>`<div class="scroll">${state.r.chunks.map(c=>`<div class="row">
+     <div><span class="id" style="--c:${color(c.doc)}">${c.id}</span><div class="num">${c.terms.length} terms</div></div>
+     <div><div class="muted" style="margin-bottom:4px">${esc(c.text)}</div>${chips(c.tok)}${heat(c.vec)}</div></div>`).join("")}</div>`
+},
+/* ---------- 4 ---------- */
+{phase:0, short:"Vector DB", title:"Store vectors in a vector database",
+ intro:`<p>Each vector is stored with its chunk text and metadata in a <b>vector database</b> (for example Pinecone, Weaviate, pgvector, FAISS or Chroma). The database builds an index, often <b>HNSW</b>, so it can find nearest neighbours among millions of vectors in milliseconds.</p>
+ <p>The map squeezes the 64-dimensional space into 2D so you can see it. <b>Chunks about similar topics cluster together.</b> Hover over a dot to read its chunk.</p>`,
+ controls:()=>"",
+ results:()=>`<div class="grid2"><div>${mapSVG()}</div>
+   <div class="scroll" style="max-height:440px"><table><thead><tr><th>ID</th><th>Source</th><th>Vector</th><th>Text</th></tr></thead><tbody>
+   ${state.r.chunks.map(c=>`<tr><td><span class="id" style="--c:${color(c.doc)}">${c.id}</span></td><td>${esc(state.docs[c.doc].title)}</td><td class="num">[${c.vec.slice(0,3).map(x=>x.toFixed(2)).join(", ")}, …] ×${DIM}</td><td class="muted">${esc(c.text.slice(0,60))}…</td></tr>`).join("")}
+   </tbody></table></div></div>`
+},
+/* ---------- 5 ---------- */
+{phase:1, short:"Query", title:"The user asks a question",
+ intro:`<p>Now the <b>query phase</b> begins. This runs <b>online, every time</b> a user sends a message.</p>
+ <p>The question is <b>not chunked</b>. The whole question becomes <b>one vector</b>, using the <b>same embedding model</b> as the documents, so it lands in the same space and can be compared with them. (Advanced systems may first rewrite the query or split a complex one into sub-questions.)</p>
+ <div class="callout">Try <b>"How do I get my money back?"</b>. The word "refund" isn't in the question, but semantic search still finds the refund policy.</div>`,
+ controls:()=>`<div class="ctrl" style="flex:1;min-width:300px"><label>Your question</label><input type="text" data-k="query" value="${esc(state.query)}"></div>
+   <div class="chips" style="gap:6px">${SAMPLE_QUERIES.map(q=>`<button class="btn sm" data-act="q" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`,
+ results:()=>{ const R=state.r;
+   return `<div class="grid2"><div>
+     <h3>1 · Clean and normalise</h3>
+     ${R.qTok.length?chips(R.qTok):'<p class="muted">No meaningful words yet. Type a question.</p>'}
+     <p class="muted">Filler words ("how", "do", "my") are dropped and the rest are mapped to concepts.</p>
+     <h3 style="margin-top:18px">2 · Embed the question as one vector</h3>${heat(R.qVec)}
+     <div class="flow"><span class="pill">"${esc(state.query)}"</span><span class="arrow">→</span><span class="pill">embedding model</span><span class="arrow">→</span><span class="pill">1 vector × ${DIM}</span></div>
+   </div><div><h3>3 · Place it in the same vector space</h3>${mapSVG({query:true})}</div></div>`; }
+},
+/* ---------- 6 ---------- */
+{phase:1, short:"Retrieval", title:"Retrieve the most relevant chunks",
+ intro:`<p>The vector database compares the query vector with every chunk vector using <b>cosine similarity</b> and returns the <b>top-k</b> closest. That's semantic search.</p>
+ <p>Many production systems use <b>hybrid search</b>: they mix semantic scores with keyword scores (<b>BM25</b>), because embeddings can miss exact terms like product codes, names or numbers. The <b>α slider</b> sets the mix.</p>
+ <div class="callout warn">Set top-k to 1 and ask "How much does the Pro plan cost?". If the one chunk returned isn't the right one, the LLM never sees the answer. Retrieval quality limits answer quality.</div>`,
+ controls:()=>ctrlRange("topK","Top-k chunks",1,8,1,"How many chunks go to the LLM")+ctrlRange("alpha","α  semantic ↔ keyword",0,1,0.05,"1 = pure vector search · 0 = pure BM25"),
+ results:()=>{ const R=state.r; if(!R.qTerms.length) return `<p class="muted">Enter a question in step 5 first.</p>`;
+   return `<div class="grid2"><div class="scroll" style="max-height:480px"><table><thead><tr><th>#</th><th>Chunk</th><th>Semantic</th><th>Keyword</th><th>Hybrid</th><th></th></tr></thead><tbody>
+   ${R.ranked.map((c,i)=>{const hit=R.initial.includes(c);return `<tr class="${hit?'hit':''}"><td class="num">${i+1}</td><td><span class="id" style="--c:${color(c.doc)}" title="${esc(c.text)}">${c.id}</span></td>
+     <td>${bar(c.cos)}<span class="num">${c.cos.toFixed(2)}</span></td><td>${bar(c.bmN,"#0ea5e9")}<span class="num">${c.bmN.toFixed(2)}</span></td>
+     <td>${bar(c.hy,"#1d2033")}<span class="num">${c.hy.toFixed(2)}</span></td><td>${hit?'<span class="badge">top-k</span>':''}</td></tr>`;}).join("")}
+   </tbody></table></div>
+   <div>${mapSVG({query:true,lines:true})}
+     <h3 style="margin-top:14px">Retrieved chunks</h3>${R.initial.map(c=>`<div class="chunk" style="--c:${color(c.doc)}"><span class="id" style="--c:${color(c.doc)}">${c.id}</span> ${esc(c.text)}</div>`).join("")}
+     ${state.rerank?'<p class="muted">The lines on the map show the final set after re-ranking (step 7).</p>':''}</div></div>`; }
+},
+/* ---------- 7 ---------- */
+{phase:1, short:"Re-rank", title:"Re-rank the candidates (optional but common)",
+ intro:`<p>Vector search is fast but rough: the query and each chunk were embedded <i>separately</i>. A <b>re-ranker</b> (a cross-encoder such as Cohere Rerank or bge-reranker) reads the <b>query and each chunk together</b> and scores relevance more accurately. It's slower, so it runs only on a small candidate pool.</p>
+ <p>Here, the system retrieves <b>2 × top-k + 2</b> candidates, re-ranks them, and keeps the best <b>top-k</b>.</p>`,
+ controls:()=>`<div class="ctrl"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)"><input type="checkbox" data-k="rerank" ${state.rerank?"checked":""}> Enable re-ranker</label></div>`,
+ results:()=>{ const R=state.r; if(!R.qTerms.length) return `<p class="muted">Enter a question in step 5 first.</p>`;
+   const before=R.pool, after=state.rerank?[...R.pool].sort((a,b)=>b.rr-a.rr):R.pool;
+   const K=Math.min(state.topK,R.N);
+   const list=(arr,score,other)=>arr.map((c,i)=>{const j=other?other.indexOf(c):i;const mv=j-i;
+     return `<div class="chunk" style="--c:${color(c.doc)};${i<K?'':'opacity:.45'}"><div style="display:flex;justify-content:space-between;gap:8px">
+       <span><b class="num">#${i+1}</b> <span class="id" style="--c:${color(c.doc)}">${c.id}</span> ${i<K?'<span class="badge">kept</span>':'<span class="badge ghost">dropped</span>'}</span>
+       <span>${other?(mv>0?`<span class="up">▲${mv}</span>`:mv<0?`<span class="down">▼${-mv}</span>`:'<span class="same">=</span>'):''} <span class="num">${score(c).toFixed(2)}</span></span></div>
+       <div class="muted" style="font-size:12.5px">${esc(c.text)}</div></div>`;}).join("");
+   return `<div class="grid2"><div><h3>Before: vector/hybrid order</h3>${list(before,c=>c.hy)}</div>
+     <div><h3>After: ${state.rerank?'re-ranker order':'re-ranker disabled'}</h3>${list(after,c=>state.rerank?c.rr:c.hy,state.rerank?before:null)}</div></div>`; }
+},
+/* ---------- 8 ---------- */
+{phase:1, short:"Prompt", title:"Augment the prompt",
+ intro:`<p>This is the "A" in RAG. The retrieved chunks are inserted into the prompt as <b>context</b>, with <b>instructions</b> telling the model to answer <i>only</i> from that context, cite sources, and say so when the answer isn't there.</p>
+ <p>This is the exact package sent to the LLM. The model gets your question <b>plus the evidence</b>, not your whole knowledge base.</p>`,
+ controls:()=>"",
+ results:()=>{ const R=state.r;
+   const sys=`SYSTEM:\nYou are a helpful assistant for Nimbus Cloud.\nAnswer ONLY using the CONTEXT below. Cite sources like [D1·C2].\nIf the context does not contain the answer, reply:\n"I don't have enough information to answer that."`;
+   const ctx=R.final.map(c=>`[${c.id}] (source: ${state.docs[c.doc].title})\n${c.text}`).join("\n\n");
+   const words=(sys+" "+ctx+" "+state.query).split(/\s+/).length;
+   return `<div class="stats"><div class="stat"><b>${R.final.length}</b>context chunks</div><div class="stat"><b>~${Math.round(words*1.33)}</b>prompt tokens (est.)</div></div>
+   <pre class="prompt"><span class="p-sys">${esc(sys)}</span>\n\n<span class="p-dim">CONTEXT:</span>\n<span class="p-ctx">${esc(ctx)||"(no chunks retrieved)"}</span>\n\n<span class="p-dim">USER QUESTION:</span>\n<span class="p-q">${esc(state.query)}</span>\n\n<span class="p-dim">ANSWER:</span></pre>
+   <p class="muted">Colours: <span style="color:#5b5bd6">instructions</span> · <span style="color:#10b981">retrieved context</span> · <span style="color:#d4a106">user question</span></p>`; }
+},
+/* ---------- 9 ---------- */
+{phase:1, short:"Generate", title:"Generate a grounded answer, with guardrails",
+ intro:`<p>The LLM reads the prompt and writes an answer based on the context. A <b>grounding check</b> runs first: do the retrieved chunks actually cover what was asked? If not, the system <b>refuses</b> instead of guessing.</p>
+ <div class="callout warn"><b>RAG reduces hallucination; it doesn't eliminate it.</b> It can still fail when retrieval misses the right chunk, when the answer is split across chunks, when the model ignores the context, or when the source documents are wrong.</div>`,
+ controls:()=>ctrlRange("threshold","Grounding threshold",0,1,0.05,"Minimum share of the question the context must cover"),
+ results:()=>{ const R=state.r; if(!R.qTerms.length) return `<p class="muted">Enter a question in step 5 first.</p>`;
+   const ctxSet=new Set(R.final.flatMap(c=>c.terms));
+   const gColor=R.grounding>=state.threshold?"#10b981":"#ef4444";
+   const ans = R.answerable
+     ? `<div class="answer ok"><div class="kicker" style="color:#047857">Grounded answer</div>Based on the documents: ${R.picks.map(p=>`${esc(p.s)}<span class="cite">[${p.id}]</span>`).join(" ")}</div>`
+     : `<div class="answer no"><div class="kicker" style="color:#b91c1c">Refused: not enough information</div>I don't have enough information to answer that.
+        <div class="muted" style="margin-top:6px">The context doesn't cover: ${R.missing.map(t=>`<span class="chip miss">${esc(t)}</span>`).join(" ")||"the key terms"}. Without this guardrail, the model might have invented an answer.</div></div>`;
+   const avgCos=R.final.length?R.final.reduce((a,c)=>a+c.cos,0)/R.final.length:0;
+   return `<div class="grid2"><div>
+     <h3>Question: "${esc(state.query)}"</h3>
+     <div class="muted">Concepts in the question and whether the context contains them:</div>
+     <div class="chips" style="margin:6px 0 12px">${R.qTerms.map(t=>`<span class="chip ${ctxSet.has(t)?'hit':'miss'}">${ctxSet.has(t)?'✓':'✗'} ${esc(t)}</span>`).join("")}</div>
+     <div class="muted">Grounding score <b style="color:${gColor}">${pct(R.grounding)}</b> vs threshold <b>${pct(state.threshold)}</b></div>
+     <div class="meter"><i style="width:${R.grounding*100}%;background:${gColor}"></i><span class="th" style="left:${state.threshold*100}%"></span></div>
+     <div style="margin-top:14px">${ans}</div>
+     <div class="callout" style="margin-top:14px"><b>Without RAG</b>, the same question goes to the model with no context. It has never seen Nimbus Cloud's documents, so it would answer from general training data, perhaps with a plausible but invented refund window or price, and no source to check it against.</div>
+   </div><div>
+     <h3>Quick evaluation</h3>
+     <div class="stats"><div class="stat"><b>${avgCos.toFixed(2)}</b>avg context similarity</div><div class="stat"><b>${pct(R.grounding)}</b>question coverage</div><div class="stat"><b>${R.answerable?R.picks.length:0}</b>cited sentences</div></div>
+     <p class="muted">Real RAG evaluation (for example RAGAS or TruLens) checks <b>retrieval</b> (did we fetch the right chunks?) separately from <b>generation</b> (is every claim supported by those chunks?).</p>
+     <h3 style="margin-top:16px">Try breaking it</h3>
+     <ul class="tips">
+       <li>Ask <b>"Who is the CEO of Nimbus Cloud?"</b>. "Nimbus Cloud" matches, but "CEO" doesn't, so it refuses.</li>
+       <li>Drop the threshold to 0 and ask the same question. The guardrail is gone, and the system answers with irrelevant text.</li>
+       <li>Set top-k to 1 and turn off re-ranking in step 7. Watch the context get thinner.</li>
+       <li>In step 1, add a document saying "Our CEO is Priya Rao". Ask again and it now answers.</li>
+       <li>In step 1, change "30 days" to "14 days". The answer updates immediately, with no retraining.</li>
+     </ul>
+   </div></div>`; }
+}
+];
+const PHASES = ["Indexing · offline","Query time · online"];
+
+/* =========================================================
+   6. RENDERING + EVENTS
+   ========================================================= */
+const panel = document.getElementById("panel");
+function renderStepper(){
+  const el=document.getElementById("stepper");
+  el.innerHTML = PHASES.map((ph,pi)=>`<div class="phase"><div class="phase-label">${ph}</div><div class="steps">
+    ${STEPS.map((s,i)=>s.phase!==pi?"":`<button class="step ${i===state.step?'active':i<state.step?'done':''}" data-go="${i}"><b>${i+1}</b>${s.short}</button>`).join("")}
+  </div></div>`).join("");
+  document.getElementById("pos").textContent = `Step ${state.step+1} of ${STEPS.length}`;
+  document.getElementById("prev").disabled = state.step===0;
+  document.getElementById("next").disabled = state.step===STEPS.length-1;
+}
+function renderStep(){
+  const s=STEPS[state.step];
+  const ctrls=s.controls();
+  panel.innerHTML = `
+    <div class="card intro"><div class="kicker">Step ${state.step+1} · ${PHASES[s.phase]}</div><h2>${s.title}</h2>${s.intro}</div>
+    ${ctrls?`<div class="card"><div class="controls">${ctrls}</div></div>`:""}
+    <div class="card" id="results"></div>
+    <div class="footer-nav">
+      <button class="btn" data-go="${state.step-1}" ${state.step===0?"disabled":""}>← ${state.step>0?STEPS[state.step-1].short:""}</button>
+      <button class="btn primary" data-go="${state.step+1}" ${state.step===STEPS.length-1?"disabled":""}>${state.step<STEPS.length-1?STEPS[state.step+1].short:"Done"} →</button>
+    </div>`;
+  renderResults(); renderStepper();
+}
+function renderResults(){ document.getElementById("results").innerHTML = STEPS[state.step].results(); }
+function go(i){ if(i<0||i>=STEPS.length) return; state.step=i; renderStep(); window.scrollTo({top:0,behavior:"smooth"}); }
+
+function onControl(e){
+  const t=e.target;
+  if(t.dataset.k){
+    const k=t.dataset.k;
+    state[k] = t.type==="checkbox" ? t.checked : t.type==="range" ? +t.value : t.value;
+    if(k==="chunkSize" && state.overlap>=state.chunkSize){ state.overlap=state.chunkSize-1; const o=panel.querySelector('[data-k="overlap"]'); if(o) o.value=state.overlap; }
+    compute();
+    panel.querySelectorAll("[data-lbl]").forEach(l=>l.textContent=state[l.dataset.lbl]);
+    if(k==="topK" && state.step===6){ renderStep(); return; }
+    renderResults();
+  } else if(t.dataset.doc!==undefined){
+    state.docs[+t.dataset.doc][t.dataset.f]=t.value; compute(); renderResults();
+  }
+}
+panel.addEventListener("input", onControl);
+panel.addEventListener("change", e=>{ if(e.target.type==="checkbox") onControl(e); });
+document.addEventListener("click", e=>{
+  const g=e.target.closest("[data-go]"); if(g && !g.disabled){ go(+g.dataset.go); return; }
+  const a=e.target.closest("[data-act]"); if(!a) return;
+  const act=a.dataset.act;
+  if(act==="add") state.docs.push({title:"New document",text:"Type or paste your own content here."});
+  if(act==="del" && state.docs.length>1) state.docs.splice(+a.dataset.i,1);
+  if(act==="reset") state.docs=JSON.parse(JSON.stringify(SAMPLE_DOCS));
+  if(act==="q") state.query=a.dataset.q;
+  compute(); renderStep();
+});
+document.getElementById("prev").onclick=()=>go(state.step-1);
+document.getElementById("next").onclick=()=>go(state.step+1);
+document.addEventListener("keydown", e=>{
+  if(["INPUT","TEXTAREA"].includes(document.activeElement.tagName)) return;
+  if(e.key==="ArrowRight") go(state.step+1);
+  if(e.key==="ArrowLeft") go(state.step-1);
+});
+
+compute(); renderStep();
+</script>
+</body>
+</html>
